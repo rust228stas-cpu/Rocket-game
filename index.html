@@ -10,6 +10,19 @@ input,button{padding:12px;border-radius:10px;border:1px solid #444;font-size:16p
 button{background:#39ff6a;color:#031208;font-weight:800;cursor:pointer}
 #game{display:none}
 #balance{font-size:24px;color:#39ff6a;font-weight:900;margin:20px 0}
+.tabs{display:flex;margin-bottom:20px;border-bottom:1px solid #223}
+.tab{flex:1;padding:10px;cursor:pointer;color:#888;font-weight:700}
+.tab.active{color:#39ff6a;border-bottom:2px solid #39ff6a}
+#leaderboard{display:none;background:#0b1c52;border-radius:12px;padding:10px;margin-top:10px}
+.lead-row{display:flex;justify-content:space-between;padding:10px;border-bottom:1px solid #223}
+.lead-row:last-child{border-bottom:none}
+.lead-nick{font-weight:700}
+.lead-bal{color:#39ff6a;font-weight:900}
+
+/* Стили для админа в таблице */
+.admin-row { background: #ff2a3d1a; border: 1px solid #ff2a3d88; border-radius: 6px; margin-bottom: 4px;}
+.admin-row .lead-nick { color: #ff3347; text-shadow: 0 0 10px #ff1f35, 0 0 20px #ff1f35; }
+.admin-badge { background: #ff2a3d; color: #fff; font-size: 10px; padding: 2px 6px; border-radius: 4px; margin-left: 8px; vertical-align: middle; }
 </style>
 </head>
 <body>
@@ -23,9 +36,21 @@ button{background:#39ff6a;color:#031208;font-weight:800;cursor:pointer}
 </div>
 
 <div id="game">
-  <h1>Привет, <span id="nickname"></span>!</h1>
-  <div id="balance">Баланс: 0</div>
-  <button onclick="logout()" style="background:#ff3b30;color:#fff">Выйти</button>
+  <div class="tabs">
+    <div class="tab active" onclick="switchTab('main')">Главная</div>
+    <div class="tab" onclick="switchTab('leaderboard')">ТОП ИГРОКОВ</div>
+  </div>
+
+  <div id="main-tab">
+    <h1>Привет, <span id="nickname"></span>!</h1>
+    <div id="balance">Баланс: 0</div>
+    <button onclick="logout()" style="background:#ff3b30;color:#fff">Выйти</button>
+  </div>
+
+  <div id="leaderboard">
+    <h2>🏆 ТОП ИГРОКОВ</h2>
+    <div id="lead-list">Загрузка...</div>
+  </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -33,6 +58,8 @@ button{background:#39ff6a;color:#031208;font-weight:800;cursor:pointer}
 const SUPABASE_URL = 'https://ggqkqmahdfztzbalkexd.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_FyjP4mXFlcx_PXZvHXro-g_Vo3w-WT-';
 const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+let currentUserId = null;
 
 async function register() {
   const email = document.getElementById('email').value;
@@ -63,6 +90,7 @@ async function login() {
   if (pError || !profile) { alert('Профиль не найден'); return; }
   if (profile.banned) { alert('Ты забанен!'); await supabase.auth.signOut(); return; }
   
+  currentUserId = data.user.id;
   document.getElementById('auth').style.display = 'none';
   document.getElementById('game').style.display = 'block';
   document.getElementById('nickname').textContent = profile.nick;
@@ -72,6 +100,56 @@ async function login() {
 async function logout() {
   await supabase.auth.signOut();
   window.location.reload();
+}
+
+function switchTab(tabName) {
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+
+  if (tabName === 'main') {
+    document.getElementById('main-tab').style.display = 'block';
+    document.getElementById('leaderboard').style.display = 'none';
+  } else {
+    document.getElementById('main-tab').style.display = 'none';
+    document.getElementById('leaderboard').style.display = 'block';
+    loadLeaderboard();
+  }
+}
+
+async function loadLeaderboard() {
+  const { data: users, error } = await supabase
+    .from('users')
+    .select('nick, balance')
+    .order('balance', { ascending: false })
+    .limit(20);
+
+  if (error) { 
+    document.getElementById('lead-list').innerHTML = `Ошибка: ${error.message}`;
+    return; 
+  }
+
+  document.getElementById('lead-list').innerHTML = users.map((u, i) => {
+    let medal = i + 1;
+    let rowClass = '';
+    
+    if (i === 0) medal = '🥇 1';
+    else if (i === 1) medal = '🥈 2';
+    else if (i === 2) medal = '🥉 3';
+
+    let nickHtml = u.nick;
+    if (u.nick === 'papaxivide') {
+      rowClass = 'admin-row';
+      medal = '👑';
+      nickHtml = `${u.nick} <span class="admin-badge">ADMIN</span>`;
+    }
+
+    return `
+      <div class="lead-row ${rowClass}">
+        <span>${medal} ${nickHtml}</span>
+        <span class="lead-bal">${Math.floor(u.balance)} 🪙</span>
+      </div>
+    `;
+  }).join('');
 }
 </script>
 </body>
