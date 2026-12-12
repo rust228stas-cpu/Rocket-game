@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROCKET CRASH</title>
+<style>
+body{font-family:system-ui;background:#050c26;color:#fff;margin:0;padding:20px;text-align:center}
+input,button{padding:12px;border-radius:10px;border:1px solid #444;font-size:16px;width:100%;box-sizing:border-box;margin-bottom:10px}
+button{background:#39ff6a;color:#031208;font-weight:800;cursor:pointer}
+#game{display:none}
+#balance{font-size:24px;color:#39ff6a;font-weight:900;margin:20px 0}
+</style>
+</head>
+<body>
+<div id="auth">
+  <h1>🚀 ROCKET CRASH</h1>
+  <input id="email" type="email" placeholder="Почта (email)">
+  <input id="pwd" type="password" placeholder="Пароль">
+  <input id="nick" type="text" placeholder="Твой игровой ник">
+  <button onclick="register()">Зарегистрироваться</button>
+  <button onclick="login()" style="background:#5a6bff;color:#fff">Войти</button>
+</div>
+
+<div id="game">
+  <h1>Привет, <span id="nickname"></span>!</h1>
+  <div id="balance">Баланс: 0</div>
+  <button onclick="logout()" style="background:#ff3b30;color:#fff">Выйти</button>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const SUPABASE_URL = 'https://ggqkqmahdfztzbalkexd.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_FyjP4mXFlcx_PXZvHXro-g_Vo3w-WT-';
+const supabase = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+async function register() {
+  const email = document.getElementById('email').value;
+  const password = document.getElementById('pwd').value;
+  const nick = document.getElementById('nick').value;
+  if (!nick) { alert('Введи ник'); return; }
+
+  const { data, error } = await supabase.auth.signUp({ email, password });
+  if (error) { alert(error.message); return; }
+
+  const { error: profileError } = await supabase.from('users').insert([
+    { id: data.user.id, nick: nick, balance: 1000, role: 'player' }
+  ]);
+  
+  if (profileError) { alert('Ошибка профиля: ' + profileError.message); return; }
+  alert('Успешно! Теперь войди.');
+  window.location.reload();
+}
+
+async function login() {
+  const email = document.getElementById('email').value;
+  const password = document.getElementById('pwd').value;
+  
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) { alert(error.message); return; }
+  
+  const { data: profile, error: pError } = await supabase.from('users').select('*').eq('id', data.user.id).single();
+  if (pError || !profile) { alert('Профиль не найден'); return; }
+  if (profile.banned) { alert('Ты забанен!'); await supabase.auth.signOut(); return; }
+  
+  document.getElementById('auth').style.display = 'none';
+  document.getElementById('game').style.display = 'block';
+  document.getElementById('nickname').textContent = profile.nick;
+  document.getElementById('balance').textContent = 'Баланс: ' + Math.floor(profile.balance);
+}
+
+async function logout() {
+  await supabase.auth.signOut();
+  window.location.reload();
+}
+</script>
+</body>
+</html>
